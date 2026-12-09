@@ -7,6 +7,11 @@ export const auth = betterAuth({
     provider: "postgresql",
   }),
 
+  trustedOrigins: [
+    "http://localhost:3000",
+    "http://192.168.0.139:3000",
+  ],
+
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 12,

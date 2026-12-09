@@ -1,69 +1,17 @@
-import Image from "next/image";
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./landing.css";
+
+export const metadata: Metadata = {
+  title: "GameJourney — Make time for the games you love",
+  description: "Organize your gaming backlog, focus on unfinished adventures, and build a flexible gaming roadmap around your own habits.",
+};
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+  return <main className="gj-landing">
+    <header className="gj-landing-header"><Link className="gj-landing-brand" href="/">gamejourney<span>.</span></Link><nav aria-label="Account navigation"><Link href="/login">Sign in</Link><Link className="gj-landing-button" href="/register">Get started</Link></nav></header>
+    <section className="gj-landing-hero"><div className="gj-landing-copy"><p className="gj-landing-eyebrow">YOUR GAMES. YOUR PACE.</p><h1>Make time for the games you <em>love.</em></h1><p>Turn an overwhelming gaming backlog into a personal collection of adventures. Focus on the games you already own and enjoy them on your own terms.</p><div className="gj-landing-actions"><Link className="gj-landing-button" href="/register">Start your journey →</Link><Link className="gj-landing-secondary" href="/login">I have an account</Link></div></div><div className="gj-landing-preview" aria-label="Illustration of the GameJourney approach"><div className="gj-landing-preview-top"><span>YOUR ADVENTURES</span><span>At your own pace</span></div><div className="gj-landing-preview-feature"><p>01 / CONTINUE</p><h2>Pick up where you left off.</h2><p>One adventure at a time.</p></div><div className="gj-landing-preview-slots">{[1,2,3,4].map(n=><div key={n}><span>{String(n).padStart(2,"0")}</span><small>Game slot</small></div>)}</div><div className="gj-landing-preview-bottom"><span>Make room for free choice</span><div><i /></div><small>Illustrative plan · no fixed appointments</small></div></div></section>
+    <section className="gj-landing-principles"><h2>Play intentionally. Finish meaningfully.</h2><div>{[{n:"01",title:"Understand your habits",body:"Use actual gaming activity instead of unrealistic expectations."},{n:"02",title:"Keep your priorities clear",body:"Make space for unfinished adventures without losing your freedom."},{n:"03",title:"Plan around your life",body:"Build a flexible roadmap, with room for spontaneous gaming."}].map(item=><article key={item.n}><span>{item.n}</span><h3>{item.title}</h3><p>{item.body}</p></article>)}</div></section>
+    <footer className="gj-landing-footer"><span>GameJourney</span><span>Independent university project · In development</span></footer>
+  </main>;
 }
