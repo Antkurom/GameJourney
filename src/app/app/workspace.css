@@ -143,3 +143,15 @@
 .gj-goal-details { margin-top:18px; }
 .gj-goal-details summary { cursor:pointer; padding:10px 0; color:#b6d8a5; }
 .gj-objectives { display:grid; gap:8px; list-style:disc; padding-left:22px; }
+
+/* Session tracking */
+.gj-timer-display {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.gj-timer-display>div {display:flex;flex-direction:column;gap:4px;padding:14px;background:var(--gj-bg);border-radius:8px;}
+.gj-timer-display small {color:var(--gj-muted);}
+.gj-timer-display strong {font-variant-numeric:tabular-nums;font-size:clamp(1.05rem,3vw,2rem);}
+.gj-timer-display>div:first-child strong {color:var(--gj-accent);}
+.gj-timer-actions {display:flex;gap:10px;flex-wrap:wrap;}
+.gj-timer-duration {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.gj-clock-compact {font-variant-numeric:tabular-nums;}
+.gj-panel details>summary,.gj-activity-row details>summary {cursor:pointer;color:var(--gj-accent);padding:10px 0;}
+@media(max-width:480px){.gj-timer-display{gap:6px;}.gj-timer-display>div{padding:9px;}.gj-timer-display small{font-size:.72rem;}}
