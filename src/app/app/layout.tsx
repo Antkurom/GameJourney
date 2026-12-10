@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace/fresh-link";
 import type { ReactNode } from "react";
 import { requireUser } from "@/lib/workspace";
 import prisma from "@/lib/prisma";

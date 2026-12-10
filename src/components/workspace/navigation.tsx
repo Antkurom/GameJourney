@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/workspace/fresh-link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const links = [
   { path: "/app", name: "Overview", icon: "overview" },
@@ -30,6 +30,14 @@ function NavIcon({ name }: { name: string }) {
 export default function Navigation() {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
+  // Browsers can restore a whole old document via the back/forward cache.
+  useEffect(() => {
+    const refreshRestoredPage = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", refreshRestoredPage);
+    return () => window.removeEventListener("pageshow", refreshRestoredPage);
+  }, []);
   function isActive(path: string) {
     return path === "/app" ? pathname === path : pathname === path || pathname.startsWith(path + "/");
   }

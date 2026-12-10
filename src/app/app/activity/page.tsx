@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace/fresh-link";
 import prisma from "@/lib/prisma";
 import { requireUser, duration, moods } from "@/lib/workspace";
 import { PageHeading, Panel, Empty } from "@/components/workspace/ui";
