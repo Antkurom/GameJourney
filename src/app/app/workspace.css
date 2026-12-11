@@ -169,3 +169,16 @@
 .gj-replace-option { display:flex; align-items:center; gap:8px; padding:9px; border:1px solid var(--gj-border); border-radius:8px; cursor:pointer; }
 .gj-replace-option input.gj-inline-check { margin:0; flex-shrink:0; }
 .gj-replace-option:has(input:checked) { border-color:#B6D8A5; background:rgba(182,216,165,.08); }
+
+/* Monthly roadmap */
+.gj-roadmap-month,.gj-roadmap-actions {display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;}
+.gj-roadmap-month .gj-edit-form {width:auto;flex:1;min-width:160px;max-width:260px;}
+.gj-roadmap-bar {display:flex;margin:14px 0 8px;overflow:hidden;}
+.gj-roadmap-bar span {display:block;height:100%;}
+.gj-roadmap-edit {display:grid;gap:12px;margin:12px 0;}
+.gj-roadmap-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,140px);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--gj-border);}
+.gj-roadmap-row label {display:grid;gap:6px;font-size:.8rem;}
+.gj-roadmap-row input {width:100%;min-height:44px;background:var(--gj-bg);border:1px solid var(--gj-border);border-radius:8px;color:var(--gj-text);padding:10px;}
+.gj-panel details {margin-top:14px;}
+.gj-panel summary {cursor:pointer;padding:8px 0;}
+@media(max-width:640px){.gj-roadmap-row{grid-template-columns:minmax(0,1fr) 100px;}.gj-roadmap-month .gj-edit-form{order:-1;flex-basis:100%;max-width:none;}}
