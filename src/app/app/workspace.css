@@ -155,3 +155,17 @@
 .gj-clock-compact {font-variant-numeric:tabular-nums;}
 .gj-panel details>summary,.gj-activity-row details>summary {cursor:pointer;color:var(--gj-accent);padding:10px 0;}
 @media(max-width:480px){.gj-timer-display{gap:6px;}.gj-timer-display>div{padding:9px;}.gj-timer-display small{font-size:.72rem;}}
+
+.gj-rotation-item{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.gj-rotation-item form,.gj-rotation-item .gj-button{width:100%;}
+.gj-rotation-item .gj-button{padding:9px 6px;font-size:.8rem;}
+#activate{scroll-margin-top:90px;}
+
+/* Searchable game selection and atomic replacement */
+.gj-game-picker { display:grid; gap:7px; min-width:0; }
+.gj-game-picker p { margin:0; }
+.gj-replace-options { border:1px solid var(--gj-border); border-radius:10px; padding:12px; min-width:0; display:grid; gap:8px; }
+.gj-replace-options legend { font-weight:600; padding:0 6px; }
+.gj-replace-option { display:flex; align-items:center; gap:8px; padding:9px; border:1px solid var(--gj-border); border-radius:8px; cursor:pointer; }
+.gj-replace-option input.gj-inline-check { margin:0; flex-shrink:0; }
+.gj-replace-option:has(input:checked) { border-color:#B6D8A5; background:rgba(182,216,165,.08); }

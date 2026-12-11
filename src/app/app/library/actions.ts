@@ -97,7 +97,8 @@ export async function setGoal(form: FormData) {
       const customLabel = goal === 'CUSTOM' ? custom : null;
       if (current?.type === goal && current.customLabel === customLabel) return;
       if (current) await tx.gameGoal.update({ where: { id: current.id }, data: { status: 'SUPERSEDED', supersededAt: new Date() } });
-      await tx.gameGoal.create({ data: { userGameId: id, type: goal, customLabel } });
+      const nextGoal = await tx.gameGoal.create({ data: { userGameId: id, type: goal, customLabel } });
+      await tx.gameAttempt.updateMany({where:{userGameId:id,state:{in:['ACTIVE','PAUSED']}},data:{goalId:nextGoal.id}});
     }, { isolationLevel: 'Serializable' });
     return detail(id, 'goal_saved');
   } catch { return detail(id, 'failed'); }
@@ -125,7 +126,9 @@ export async function completeGoal(form: FormData) {
       const prefs = await tx.userSettings.findUnique({where:{userId:user.id}});
       const now = new Date();
       await tx.gameGoal.update({where:{id:goal.id},data:{status:'REACHED',reachedAt:historical ? null : now}});
-      if (!historical) await tx.gameEvent.create({data:{userGameId:id,goalId:goal.id,eventType:'GOAL_REACHED',occurredAt:now,localDate:localDate(now,prefs?.timezone??'Europe/Riga'),shortLabel:goal.customLabel}});
+      const attempt = await tx.gameAttempt.findFirst({where:{userGameId:id,state:{in:['ACTIVE','PAUSED']}},orderBy:{ordinal:'desc'}});
+      if (!historical) await tx.gameEvent.create({data:{userGameId:id,goalId:goal.id,attemptId:attempt?.id,eventType:'GOAL_REACHED',occurredAt:now,localDate:localDate(now,prefs?.timezone??'Europe/Riga'),shortLabel:goal.customLabel}});
+      await tx.gameAttempt.updateMany({where:{userGameId:id,state:{in:['ACTIVE','PAUSED']}},data:historical?{state:'PAUSED'}:{state:'COMPLETED',endedAt:now}});
       await tx.rotationSlot.deleteMany({where:{userId:user.id,userGameId:id}});
       await tx.queueEntry.deleteMany({where:{userId:user.id,userGameId:id}});
       await tx.userGame.update({where:{id},data:{activityState:'INACTIVE'}});
@@ -151,6 +154,10 @@ export async function undoCompletion(form: FormData) {
       const now = new Date();
       const reopen = !open && latest?.id === target.id;
       await tx.gameGoal.update({where:{id:goalId},data:{status:reopen?'OPEN':'CANCELLED',reachedAt:null}});
+      if(reopen && event){
+        const latestAttempt=await tx.gameAttempt.findFirst({where:{userGameId:id},orderBy:{ordinal:'desc'}});
+        if(latestAttempt?.state==='COMPLETED' && latestAttempt.goalId===goalId) await tx.gameAttempt.update({where:{id:latestAttempt.id},data:{state:'PAUSED',endedAt:null}});
+      }
       if (event) await tx.gameEvent.create({data:{userGameId:id,goalId,eventType:'CORRECTION',correctionOfId:event.id,occurredAt:now,localDate:localDate(now,prefs?.timezone??'Europe/Riga'),shortLabel:'Completion undone'}});
       return 'undone';
     },{isolationLevel:'Serializable'});

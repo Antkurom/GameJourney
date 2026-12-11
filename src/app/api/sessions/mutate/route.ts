@@ -56,9 +56,18 @@ export async function POST(request:Request) {
         if(mode==='COMMITTED'&&!game.rotationSlot) throw new Invalid('rotation_required');
         const purpose=optionalEnum(field('purpose'),purposes)??'OTHER';
         const common={id,userId,userGameId,goalId:game.goals[0]?.id,timezone,playMode:mode,purpose} as const;
+        const attemptForPlay=async()=>{
+          if(mode!=='COMMITTED') return undefined;
+          const existing=await tx.gameAttempt.findFirst({where:{userGameId,state:'ACTIVE'},orderBy:{ordinal:'desc'}});
+          if(existing) return existing.id;
+          const latest=await tx.gameAttempt.findFirst({where:{userGameId},orderBy:{ordinal:'desc'}});
+          const snapshot=await tx.steamPlaytimeSnapshot.findFirst({where:{userGameId},orderBy:{fetchedAt:'desc'}});
+          const attempt=await tx.gameAttempt.create({data:{userGameId,goalId:game.goals[0]?.id,ordinal:(latest?.ordinal??0)+1,state:'ACTIVE',startedAt:op==='start'?now:null,restartKind:latest||game.firstLocalPlayAt||snapshot?.totalMinutes?'CONTINUE_SAVE':game.storyState==='NOT_STARTED'?'FIRST_PLAY':'UNKNOWN'}});
+          return attempt.id;
+        };
         if(op==='start') {
           if(await tx.gamingSession.findFirst({where:{userId,state:{in:[...unfinished]}}})) throw new Invalid('active_exists');
-          await tx.gamingSession.create({data:{...common,startedAt:now,localDate:today,state:'RUNNING'}}); return 'started';
+          await tx.gamingSession.create({data:{...common,attemptId:await attemptForPlay(),startedAt:now,localDate:today,state:'RUNNING'}}); return 'started';
         }
         const activeSeconds=minutes(field('hours'),field('minutes'))*60;
         if(activeSeconds<=0) throw new Invalid('invalid');
@@ -66,7 +75,7 @@ export async function POST(request:Request) {
         const data=metadata();
         const duplicate=await tx.gamingSession.findFirst({where:{userId,userGameId,localDate:day,state:'FINALIZED',activeSeconds}});
         if(duplicate&&field('allowDuplicate')!=='yes') throw new Invalid('possible_duplicate');
-        await tx.gamingSession.create({data:{...common,...data,localDate:day,trackingMode:'MANUAL',timePrecision:'DURATION_ONLY',state:'FINALIZED',activeSeconds}});
+        await tx.gamingSession.create({data:{...common,...data,attemptId:await attemptForPlay(),localDate:day,trackingMode:'MANUAL',timePrecision:'DURATION_ONLY',state:'FINALIZED',activeSeconds}});
         // Duration-only records have no known clock time. Record date at UTC midnight as a date marker, not a fabricated session start.
         if(game.activityState==='UNPLAYED') await tx.userGame.update({where:{id:userGameId},data:{activityState:'INACTIVE'}});
         return 'saved';
