@@ -1,3 +1,4 @@
+import { isTrustedMutation } from '@/lib/request-origin';
 import { auth } from '@/lib/auth';
 import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
@@ -26,9 +27,7 @@ function dateField(value:string, today:Date) {
   if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==value||d>today) throw new Invalid('invalid'); return d;
 }
 export async function POST(request:Request) {
-  const origin=request.headers.get('origin'),host=request.headers.get('host');
-  try { if(!origin||!host||new URL(origin).host!==host||new URL(origin).protocol!==new URL(request.url).protocol) return new Response('Invalid origin',{status:403}); }
-  catch { return new Response('Invalid origin',{status:403}); }
+  if (!isTrustedMutation(request)) return new Response('Invalid origin',{status:403});
   const session=await auth.api.getSession({headers:request.headers});
   if(!session) return new Response(null,{status:303,headers:{Location:'/login'}});
   const userId=session.user.id;
