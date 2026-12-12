@@ -130,13 +130,13 @@ export default function AuthForm({ mode }: AuthFormProps) {
                 autoComplete={
                   isRegister ? "new-password" : "current-password"
                 }
-                minLength={isRegister ? 12 : undefined}
+                minLength={isRegister ? 8 : undefined}
                 required
               />
 
               {isRegister && (
                 <p className="mt-2 text-xs text-gray-400">
-                  At least 12 characters.
+                  At least 8 characters.
                 </p>
               )}
             </div>
