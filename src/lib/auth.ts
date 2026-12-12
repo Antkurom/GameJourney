@@ -8,5 +8,5 @@ export const auth = betterAuth({
   baseURL,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   trustedOrigins: trustedAppOrigins(baseURL),
-  emailAndPassword: { enabled: true, minPasswordLength: 12 },
+  emailAndPassword: { enabled: true, minPasswordLength: 8 },
 });
