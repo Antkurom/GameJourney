@@ -15,7 +15,7 @@ export async function POST(request:Request){
  if(!form)return new Response('Invalid form',{status:400});
  const f=(k:string)=>{const v=form.get(k);return typeof v==='string'?v.trim():'';};
  const op=f('operation'),key=f('collection'),game=f('game');
- const detail=op==='membership'&&/^[\w-]{1,100}$/.test(game);
+ const detail=(op==='membership'||(op==='classify'&&f('returnTo')==='detail'))&&/^[\w-]{1,100}$/.test(game);
  let destination=detail?`/app/library/${game}`:'/app/library';
  const filter=f('filter');
  if(!detail&&filter&&filter.length<=100)destination+=`?collection=${encodeURIComponent(filter)}`;
@@ -58,6 +58,7 @@ export async function POST(request:Request){
    }
    if(op==='classify'){
     const ids=[...new Set(form.getAll('games').map(String))];
+    if(f('returnTo')==='detail'&&(!detail||ids.length!==1||ids[0]!==game))throw new Invalid('collection_invalid');
     if(!['completed','full','paused','retired'].includes(key)||f('confirm')!=='yes'||!ids.length||ids.length>500||ids.some(id=>! /^[\w-]{1,100}$/.test(id)))throw new Invalid('collection_invalid');
     const items=await tx.userGame.findMany({where:{userId,id:{in:ids}},include:{goals:{where:{status:{in:['OPEN','REACHED']}}}}});if(items.length!==ids.length)throw new Invalid('collection_invalid');
     if(await tx.gamingSession.findFirst({where:{userId,userGameId:{in:ids},state:{in:['RUNNING','PAUSED','FINISH_PENDING']}}}))throw new Invalid('finish_session');

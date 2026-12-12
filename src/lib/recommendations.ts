@@ -25,3 +25,22 @@ export function recommend(games:Candidate[],interests:string[],strategy:string,l
  }
  return picked.map(x=>({game:x.game,reason:[...x.matches.map(t=>`Interest: ${t}`),...x.shared.slice(0,2).map(t=>`Shared with favorites: ${t}`),...(strategy==='balanced'&&groups(x.game).length?[`Known tags: ${x.game.tags.slice(0,3).join(', ')}`]:[]),...(x.want?['Want to play']:[]),...(x.unfinished?['Previously played']:[]),...(strategy==='explore'&&x.game.knownUnplayed?['No recorded Steam playtime']:[])].join(' · ')||'Explore a game from your library — no preference match known.'}));
 }
+
+// Everyday suggestions include active and queued games, unlike starter recommendations.
+export const dailyMoods=[{key:'challenge',name:'Something challenging'},{key:'relax',name:'Something relaxing'},{key:'think',name:'Something to think about'},{key:'progress',name:'Continue my progress'},{key:'discover',name:'Try something new'},{key:'random',name:'Surprise me'}] as const;
+export type DailyMood=typeof dailyMoods[number]['key'];
+export function dailySuggestions<T extends Candidate>(games:T[],interests:string[],mood:DailyMood,limit=8,random=Math.random){
+ const liked=new Set(interests.map(normalize));
+ const moodTags=mood==='challenge'?experienceGroups[0]:mood==='relax'?experienceGroups[1]:mood==='think'?experienceGroups[2]:[];
+ const pool=games.filter(g=>g.state!=='RETIRED'&&!g.collections.includes('avoid')&&(g.open||(!g.reached&&!g.storyFinished))).flatMap(game=>{
+  const tags=evidence(game),matches=moodTags.filter(t=>tags.has(t));
+  if(moodTags.length&&!matches.length)return [];
+  if(mood==='progress'&&!game.played&&!game.active)return [];
+  if(mood==='discover'&&!game.knownUnplayed)return [];
+  const reasons=[...matches.map(t=>`Known tag: ${t}`),...(game.active?['In your rotation']:game.queued?['In your queue']:[]),...(mood==='progress'&&game.played?['Previously played']:[]),...(mood==='discover'?['No recorded Steam playtime']:[])];
+  const score=matches.length*10+[...liked].filter(t=>tags.has(t)).length*3+(game.active?5:game.queued?3:0)+(game.collections.includes('want')?2:0);
+  return [{game,score,tie:random(),reason:reasons.join(' · ')||'A game from your library'}];
+ });
+ pool.sort((a,b)=>mood==='random'?a.tie-b.tie:b.score-a.score||a.game.title.localeCompare(b.game.title));
+ return pool.slice(0,Math.max(0,Math.min(limit,20))).map(({game,reason})=>({game,reason}));
+}

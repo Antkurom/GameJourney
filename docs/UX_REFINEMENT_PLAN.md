@@ -44,3 +44,9 @@ This refinement adds two tables through an additive Prisma migration. Apply the 
 - Reusable collection-based rules draw random, unfinished-first or interest-matched suggestions. The user explicitly accepts suggestions; nothing is automatically activated. Missing or renamed collection rules must be reselected.
 - Collection organization supports artwork or compact mode, a source selector for Uncategorized, all nonmembers, or current members. System classification records genuine completion types and dates (unknown historical dates do not increase dated statistics). Paused/retired classification preserves history. Uncategorized now excludes explicit activity/completion states as well as personal membership.
 - Next: everyday mood recommendations and final release verification. Advanced historical import, richer metadata and additional integrations remain optional.
+
+## Stage 8D — Everyday choices and collection usability
+- Collection organizer uses full available width, fixed-aspect portrait images, content-sized scroll rows and readable title wrapping. Compact mode remains available.
+- Game details offer personal collection memberships and separate system classifications with the existing completion type/date form. Playing continues through the rotation capacity/replacement workflow. All games, Uncategorized and Unplayed remain derived views.
+- Overview offers optional mood-based suggestions from the user's library, including active and queued games. Only known tags match mood categories; no inferred session length or automatic rotation change. The user can open a game, log a session or try another suggestion.
+- No database migration. Release candidate should focus on evidence against the actual assessment brief, security, accessibility, SEO and usability testing, not new major features.

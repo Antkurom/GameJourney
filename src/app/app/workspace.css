@@ -208,3 +208,20 @@
 .gj-collection-art-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;max-height:520px;overflow:auto;padding:5px;}
 .gj-collection-art-choice{display:flex!important;flex-direction:column;gap:6px;border:2px solid var(--gj-border);border-radius:8px;overflow:hidden;padding:5px;cursor:pointer;min-width:0;}
 .gj-collection-art-choice[data-selected=true]{border-color:var(--gj-accent);background:#28382d;}.gj-collection-art-choice .gj-cover{width:100%;border-radius:5px;}.gj-collection-art-choice span{overflow-wrap:anywhere;}.gj-collection-art-choice>span{display:flex;align-items:flex-start;gap:6px;font-size:.8rem;}.gj-collection-art-choice input{flex-shrink:0;}
+
+/* Stage 8D: preserve portrait geometry inside scrollable selection grids. */
+.gj-edit-form.gj-organizer-form{max-width:none;min-width:0;}
+.gj-organizer-form > label,.gj-organizer-form > .gj-edit-form{max-width:540px;}
+.gj-collection-art-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));grid-auto-rows:max-content;align-content:start;align-items:start;max-height:min(65vh,680px);overflow-y:auto;overflow-x:hidden;}
+.gj-collection-art-choice{align-self:start;min-height:0;}
+.gj-collection-art-choice .gj-cover{flex:none;width:100%;height:auto;aspect-ratio:2/3;min-height:140px;overflow:hidden;}
+.gj-collection-art-choice>span{flex:none;min-height:2.6em;line-height:1.35;overflow-wrap:anywhere;}
+.gj-collection-art-choice input.gj-inline-check{margin:2px 0 0;padding:0;}
+.gj-mood-options{display:flex;flex-wrap:wrap;gap:8px;}
+.gj-mood-options button[aria-pressed=true]{background:var(--gj-accent);color:var(--gj-bg);border-color:var(--gj-accent);}
+.gj-mood-result{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;background:var(--gj-bg);border:1px solid var(--gj-border);border-radius:10px;}
+.gj-mood-result>div:first-child{width:90px;flex:none;overflow:hidden;border-radius:6px;}
+.gj-mood-result>div:nth-child(2){flex:1;min-width:min(100%,180px);display:grid;gap:6px;}
+@media(max-width:480px){.gj-collection-art-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gj-collection-art-choice .gj-cover{min-height:100px;}}
+
+.gj-mood-result .gj-cover{aspect-ratio:2/3;width:100%;min-height:120px;}
