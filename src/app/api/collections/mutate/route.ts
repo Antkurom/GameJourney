@@ -4,6 +4,7 @@ import { isTrustedMutation } from '@/lib/request-origin';
 import { mutationResponse } from '@/lib/mutation-feedback';
 import { collectionName,customKey,validCollectionName,personalCollections,selectableKey } from '@/lib/collections';
 import { revalidatePath } from 'next/cache';
+import {localDate} from '@/lib/session-time';
 class Invalid extends Error {}
 export async function POST(request:Request){
  if(!isTrustedMutation(request))return new Response('Invalid origin',{status:403});
@@ -54,6 +55,31 @@ export async function POST(request:Request){
     const selected=collections.filter(c=>keys.includes(c.key));
     if(selected.length)await tx.libraryCollectionMember.createMany({data:selected.map(c=>({userId,userGameId:game,collectionId:c.id})),skipDuplicates:true});
     return 'membership_saved';
+   }
+   if(op==='classify'){
+    const ids=[...new Set(form.getAll('games').map(String))];
+    if(!['completed','full','paused','retired'].includes(key)||f('confirm')!=='yes'||!ids.length||ids.length>500||ids.some(id=>! /^[\w-]{1,100}$/.test(id)))throw new Invalid('collection_invalid');
+    const items=await tx.userGame.findMany({where:{userId,id:{in:ids}},include:{goals:{where:{status:{in:['OPEN','REACHED']}}}}});if(items.length!==ids.length)throw new Invalid('collection_invalid');
+    if(await tx.gamingSession.findFirst({where:{userId,userGameId:{in:ids},state:{in:['RUNNING','PAUSED','FINISH_PENDING']}}}))throw new Invalid('finish_session');
+    const prefs=await tx.userSettings.findUnique({where:{userId}}),now=new Date(),tz=prefs?.timezone??'Europe/Riga',today=localDate(now,tz);
+    if(key==='paused'||key==='retired'){
+     for(const g of items){const state=key==='paused'?'PAUSED':'RETIRED';if(g.activityState===state)continue;await tx.rotationSlot.deleteMany({where:{userId,userGameId:g.id}});if(key==='retired')await tx.queueEntry.deleteMany({where:{userId,userGameId:g.id}});await tx.gameAttempt.updateMany({where:{userGameId:g.id,state:{in:['ACTIVE','PAUSED']}},data:key==='paused'?{state:'PAUSED'}:{state:'ABANDONED',endedAt:now}});await tx.userGame.update({where:{id:g.id},data:{activityState:state}});await tx.gameEvent.create({data:{userGameId:g.id,eventType:key==='paused'?'PAUSED':'RETIRED',occurredAt:now,localDate:today}});}
+     return 'classification_saved';
+    }
+    const type=(['EXPERIENCE','MAIN_STORY','STORY_AND_EXTRAS','FULL_COMPLETION','ALL_ACHIEVEMENTS','CUSTOM'] as const).find(t=>t===f('goalType'));const kind=f('completionKind'),customLabel=f('customLabel');
+    if(!type||(key==='full'&&type!=='FULL_COMPLETION')||!['historical','today','date'].includes(kind)||customLabel.length>120||(type==='CUSTOM'&&!customLabel))throw new Invalid('collection_invalid');
+    let occurredAt=now,day=today;
+    if(kind==='date'){const raw=f('completionDate');day=new Date(`${raw}T00:00:00Z`);if(!/^\d{4}-\d{2}-\d{2}$/.test(raw)||!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==raw||day>today)throw new Invalid('collection_invalid');occurredAt=new Date(day.getTime()+12*3600000);occurredAt=new Date(occurredAt.getTime()+day.getTime()-localDate(occurredAt,tz).getTime());if(occurredAt>now)occurredAt=now;}
+    for(const g of items){
+     if(g.goals.some(goal=>goal.status==='REACHED'&&goal.type===type&&(type!=='CUSTOM'||goal.customLabel===customLabel)))continue;
+     const open=g.goals.find(goal=>goal.status==='OPEN'&&goal.type===type&&(type!=='CUSTOM'||goal.customLabel===customLabel));
+     const data={status:'REACHED' as const,reachedAt:kind==='historical'?null:occurredAt};
+     const goal=open?await tx.gameGoal.update({where:{id:open.id},data}):await tx.gameGoal.create({data:{userGameId:g.id,type,customLabel:type==='CUSTOM'?customLabel:null,...data}});
+     if(kind!=='historical')await tx.gameEvent.create({data:{userGameId:g.id,goalId:goal.id,eventType:'GOAL_REACHED',occurredAt,localDate:day,shortLabel:goal.customLabel}});
+     if(open){await tx.rotationSlot.deleteMany({where:{userId,userGameId:g.id}});await tx.queueEntry.deleteMany({where:{userId,userGameId:g.id}});await tx.gameAttempt.updateMany({where:{userGameId:g.id,state:{in:['ACTIVE','PAUSED']}},data:{state:'PAUSED'}});if(g.activityState==='ACTIVE'||g.activityState==='PAUSED')await tx.userGame.update({where:{id:g.id},data:{activityState:'INACTIVE'}});}
+     if(g.activityState==='UNPLAYED')await tx.userGame.update({where:{id:g.id},data:{activityState:'INACTIVE'}});
+    }
+    return 'classification_saved';
    }
    if(op==='bulk_add'||op==='bulk_remove'){
     if(!selectableKey(key))throw new Invalid('collection_invalid');

@@ -17,7 +17,7 @@ export function collectionFilter(key:string):Prisma.UserGameWhereInput {
   case 'unplayed':return {activityState:'UNPLAYED',OR:[{game:{steamAppId:null}},{snapshots:{some:{}}}]};
   case 'completed':return {OR:[{storyState:'FINISHED'},{goals:{some:{status:'REACHED'}}}]};
   case 'full':return {goals:{some:{type:'FULL_COMPLETION',status:'REACHED'}}};
-  case 'uncategorized':return {collectionMemberships:{none:{}}};
+  case 'uncategorized':return {collectionMemberships:{none:{}},storyState:{not:'FINISHED'},goals:{none:{status:'REACHED'}},activityState:{notIn:['ACTIVE','PAUSED','RETIRED']}};
   case 'all':return {};
   default:return {collectionMemberships:{some:{collection:{key}}}};
  }

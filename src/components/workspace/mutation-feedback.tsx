@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Notice={message:string;ok:boolean};
-const endpoints=new Set(['/api/rotation/mutate','/api/library/mutate','/api/sessions/mutate','/api/roadmap/mutate','/api/collections/mutate','/api/profile/mutate']);
+const endpoints=new Set(['/api/rotation/mutate','/api/library/mutate','/api/sessions/mutate','/api/roadmap/mutate','/api/roadmap/intention','/api/collections/mutate','/api/profile/mutate']);
 const supported=(url:URL)=>url.origin===window.location.origin&&endpoints.has(url.pathname);
 
 export default function MutationFeedback(){
@@ -40,7 +40,7 @@ export default function MutationFeedback(){
     const routeChanged=destination.pathname!==current.pathname;
     const rotationContext=destination.pathname==='/app/rotation'&&op==='activate'&&current.searchParams.has('game');
     const selectedChanged=destination.searchParams.has('game')&&destination.searchParams.get('game')!==current.searchParams.get('game');
-    const roadmapContext=destination.pathname==='/app/roadmap'&&['month','preview'].some(key=>destination.searchParams.get(key)!==current.searchParams.get(key));
+    const roadmapContext=destination.pathname.startsWith('/app/roadmap')&&['month','preview'].some(key=>(key==='month'&& !current.searchParams.has(key))?false:destination.searchParams.get(key)!==current.searchParams.get(key));
     const collectionContext=destination.searchParams.has('collection')&&destination.searchParams.get('collection')!==(current.searchParams.get('collection')??'all');
     const guideContext=destination.pathname==='/app/guide'&&destination.searchParams.get('step')!==(current.searchParams.get('step')??'intro');
     if(routeChanged||rotationContext||selectedChanged||roadmapContext||collectionContext||guideContext){window.location.assign(destination.href);return;}

@@ -16,7 +16,7 @@ async function mutate(request:Request){
   const form=await request.formData().catch(()=>null);
   const f=(k:string)=>{const v=form?.get(k);return typeof v==='string'?v.trim():'';};
   const month=monthFrom(f('month'))??currentMonth('Europe/Riga');
-  const go=(notice:string,preview=false)=>new Response(null,{status:303,headers:{Location:`/app/roadmap?month=${month.toISOString().slice(0,7)}&notice=${notice}${preview?'&preview=1':''}`,'Cache-Control':'no-store'}});
+  const go=(notice:string,preview=false)=>new Response(null,{status:303,headers:{Location:`/app/roadmap/advanced?month=${month.toISOString().slice(0,7)}&notice=${notice}${preview?'&preview=1':''}`,'Cache-Control':'no-store'}});
   try {
     const operation=f('operation');
     const notice=await prisma.$transaction(async tx=>{

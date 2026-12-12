@@ -10,14 +10,14 @@ export default async function OverviewPage() {
   const year = month.getUTCFullYear();
   const yearStart = new Date(Date.UTC(year, 0, 1));
   const yearEnd = new Date(Date.UTC(year + 1, 0, 1));
-  const [rotation, queue, tracked, completed, libraryCount, latest, roadmap, profile] = await Promise.all([
+  const [rotation, queue, tracked, completed, libraryCount, latest, intentions, profile] = await Promise.all([
     prisma.rotationSlot.findMany({ where: { userId: user.id }, orderBy: { position: "asc" }, include: { userGame: { include: { game: true } } } }),
     prisma.queueEntry.findMany({ where: { userId: user.id }, orderBy: { position: "asc" }, take: 3, include: { userGame: { include: { game: true } } } }),
     prisma.gamingSession.aggregate({ where: { userId: user.id, state: "FINALIZED" }, _sum: { activeSeconds: true }, _count: true }),
     prisma.gameEvent.groupBy({ by: ["userGameId"], where: { userGame: { userId: user.id }, eventType: "GOAL_REACHED", goal: { status: "REACHED", reachedAt: { not: null } }, localDate: { gte: yearStart, lt: yearEnd }, corrections: { none: {} } } }),
     prisma.userGame.count({ where: { userId: user.id } }),
     prisma.gamingSession.findFirst({ where: { userId: user.id, state: "FINALIZED" }, orderBy: { createdAt: "desc" }, include: { userGame: { include: { game: true } } } }),
-    prisma.roadmap.findUnique({ where: { userId_monthStart: { userId: user.id, monthStart: month } } }),
+    prisma.monthlyIntention.findMany({where:{userId:user.id,monthStart:month},include:{userGame:{include:{game:true}}},orderBy:{createdAt:"asc"}}),
     prisma.gamingProfile.findUnique({where:{userId:user.id},select:{finishedAt:true}}),
   ]);
   const limit = prefs?.rotationLimit ?? 4;
@@ -31,7 +31,7 @@ export default async function OverviewPage() {
     </div>
     <Panel title="Active rotation" action={<Link className="gj-text-link" href="/app/rotation">View rotation →</Link>}><p className="gj-muted gj-small">{rotation.length} of {limit} slots occupied</p><div className="gj-game-grid">{rotation.map(slot => <GameCard key={slot.userGameId} id={slot.userGameId} title={slot.userGame.game.title} steamAppId={slot.userGame.game.steamAppId} coverUrl={slot.userGame.game.coverUrl} subtitle={label(slot.userGame.activityState)} />)}{Array.from({ length: Math.max(0, limit - rotation.length) }, (_, i) => <Link key={`empty-${i}`} href="/app/rotation" className="gj-slot"><span aria-hidden="true">+</span><small>Available slot</small></Link>)}</div></Panel>
     <div className="gj-two-col"><Panel title="Up next" action={<Link className="gj-text-link" href="/app/rotation">View queue →</Link>}>{queue.length ? <div className="gj-list">{queue.map(q => <Link className="gj-list-row" key={q.userGameId} href={`/app/library/${q.userGameId}`}><strong>{q.userGame.game.title}</strong><small>{label(q.userGame.activityState)}</small></Link>)}</div> : <Empty title="Your queue is clear" description="Upcoming priorities will appear here." />}</Panel>
-    <Panel title="Monthly roadmap" action={<Link className="gj-text-link" href="/app/roadmap">View plan →</Link>}>{roadmap ? <div className="gj-metrics"><Metric title="Capacity" value={duration(roadmap.capacityMinutes * 60)} /><Metric title="Free choice" value={duration(roadmap.reserveMinutes * 60)} /></div> : <Empty title="No roadmap yet" description="Your roadmap will be based on observed gaming habits, not fixed appointments." />}</Panel></div>
+    <Panel title="Monthly roadmap" action={<Link className="gj-text-link" href="/app/roadmap">View plan →</Link>}>{intentions.length ? <div className="gj-list">{intentions.slice(0,4).map(i=><Link className="gj-list-row" key={i.userGameId} href={`/app/library/${i.userGameId}`}><strong>{i.userGame.game.title}</strong><small>{i.note||"Optional intention"}</small></Link>)}</div> : <Empty title="Keep the month open" description="Choose a few games you might enjoy, or play spontaneously." />}</Panel></div>
     <Panel title="Last session" action={<Link className="gj-text-link" href="/app/activity">All activity →</Link>}>{latest ? <div className="gj-list-row"><div><strong>{latest.userGame.game.title}</strong><p className="gj-muted">{latest.updateText ?? "No session update recorded."}</p></div><strong>{duration(latest.activeSeconds)}</strong></div> : <Empty title="Ready when you are" description="Your recorded sessions and short updates will appear here." />}</Panel>
   </>;
 }

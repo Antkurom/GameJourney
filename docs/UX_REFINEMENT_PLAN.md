@@ -38,3 +38,9 @@ This refinement adds two tables through an additive Prisma migration. Apply the 
 - Personal interests and strategy persist per account. Favorites are ordinary collection memberships. Recommendation evidence is known Steam genres and custom collection names; absent metadata is explicitly unknown. Optional genre enrichment is bounded to six titles per account per minute, with daily per-title freshness; external service may fail. Shared metadata is public game information only.
 - Starter suggestions exclude unwanted, retired, active, queued and completed games unless a new open goal exists. Users select which to append to the queue; no changes to rotation or completion history.
 - Next: flexible monthly intentions, collection-based recurring recommendations, optional mood selection, richer metadata. The existing roadmap is unchanged.
+
+## Stage 8C — Flexible monthly journey and visual library organization
+- Monthly intentions are optional game references and notes, with no hour allocations or quotas. Forecast and actual activity are separate information. Previous budget plans remain in Advanced time planning and can be copied into intentions.
+- Reusable collection-based rules draw random, unfinished-first or interest-matched suggestions. The user explicitly accepts suggestions; nothing is automatically activated. Missing or renamed collection rules must be reselected.
+- Collection organization supports artwork or compact mode, a source selector for Uncategorized, all nonmembers, or current members. System classification records genuine completion types and dates (unknown historical dates do not increase dated statistics). Paused/retired classification preserves history. Uncategorized now excludes explicit activity/completion states as well as personal membership.
+- Next: everyday mood recommendations and final release verification. Advanced historical import, richer metadata and additional integrations remain optional.

@@ -32,6 +32,7 @@ model User {
   manualGames        Game[]
   libraryCollections LibraryCollection[]
   gamingProfile      GamingProfile?
+  monthlyIntentions  MonthlyIntention[]
 
   @@unique([email])
   @@map("user")
@@ -298,6 +299,7 @@ model UserGame {
   roadmapItems          RoadmapItem[]
   reminders             Reminder[]
   collectionMemberships LibraryCollectionMember[]
+  monthlyIntentions     MonthlyIntention[]
 
   @@unique([userId, gameId])
   @@unique([id, userId])
@@ -627,9 +629,23 @@ model GamingProfile {
   userId              String    @id
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   interests           String[]  @default([])
+  monthlyRules        Json      @default("[]")
   strategy            String    @default("balanced")
   finishedAt          DateTime? @db.Timestamptz(3)
   metadataRequestedAt DateTime? @db.Timestamptz(3)
 
   @@map("gaming_profile")
+}
+
+model MonthlyIntention {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userGameId String
+  userGame   UserGame @relation(fields: [userGameId, userId], references: [id, userId], onDelete: Cascade)
+  monthStart DateTime @db.Date
+  note       String   @default("") @db.VarChar(240)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, monthStart, userGameId])
+  @@map("monthly_intention")
 }
