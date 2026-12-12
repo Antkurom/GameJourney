@@ -1,0 +1,6 @@
+.gj-insights-period{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.gj-insights-chart{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;align-items:stretch}
+.gj-insights-column{flex:1 0 64px;display:grid;grid-template-rows:26px 130px 24px;min-width:64px;text-align:center;gap:5px;font-size:.72rem}
+.gj-insights-barbox{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--gj-border)}
+.gj-insights-barbox div{background:var(--gj-accent);width:65%;border-radius:5px 5px 0 0}
+.gj-insights-value,.gj-insights-date{color:var(--gj-muted);white-space:nowrap;align-self:center}

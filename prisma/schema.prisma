@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -12,16 +7,29 @@ datasource db {
   provider = "postgresql"
 }
 
+// Existing Better Auth models. Preserve existing table mappings and columns.
 model User {
-  id            String    @id
-  name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
+  id                 String                 @id
+  name               String
+  email              String
+  emailVerified      Boolean                @default(false)
+  image              String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  sessions           Session[]
+  accounts           Account[]
+  settings           UserSettings?
+  steamSource        SteamSource?
+  games              UserGame[]
+  gamingSessions     GamingSession[]
+  rotation           RotationSlot[]
+  queue              QueueEntry[]
+  roadmaps           Roadmap[]
+  exclusions         ObservationExclusion[]
+  reminders          Reminder[]
+  syncRuns           SyncRun[]
+  idempotencyRecords IdempotencyRecord[]
+  manualGames        Game[]
 
   @@unique([email])
   @@map("user")
@@ -73,4 +81,512 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+enum ActivityState {
+  UNPLAYED
+  ACTIVE
+  PAUSED
+  INACTIVE
+  RETIRED
+}
+
+enum StoryState {
+  UNKNOWN
+  NOT_STARTED
+  IN_PROGRESS
+  FINISHED
+  NOT_APPLICABLE
+}
+
+enum GoalType {
+  EXPERIENCE
+  MAIN_STORY
+  STORY_AND_EXTRAS
+  FULL_COMPLETION
+  ALL_ACHIEVEMENTS
+  CUSTOM
+}
+
+enum GoalStatus {
+  OPEN
+  REACHED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum AttemptState {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ABANDONED
+}
+
+enum RestartKind {
+  FIRST_PLAY
+  CONTINUE_SAVE
+  RESTART
+  UNKNOWN
+}
+
+enum GamingSessionState {
+  RUNNING
+  PAUSED
+  FINISH_PENDING
+  FINALIZED
+  DISCARDED
+}
+
+enum TrackingMode {
+  TIMER
+  MANUAL
+}
+
+enum TimePrecision {
+  EXACT
+  DURATION_ONLY
+}
+
+enum PlayMode {
+  COMMITTED
+  SPONTANEOUS
+}
+
+enum PlayPurpose {
+  STORY
+  ACHIEVEMENTS
+  EXPLORATION
+  MULTIPLAYER
+  REPLAY
+  OTHER
+}
+
+enum Mood {
+  VERY_NEGATIVE
+  NEGATIVE
+  NEUTRAL
+  POSITIVE
+  VERY_POSITIVE
+}
+
+enum SessionProgress {
+  NONE
+  SOME
+  MILESTONE
+  STORY_FINISHED
+  GOAL_REACHED
+}
+
+enum StopReason {
+  TIME
+  NATURAL_STOP
+  DIFFICULTY
+  OTHER_GAME
+  TIRED
+  LOST_INTEREST
+  OTHER
+}
+
+enum SyncStatus {
+  NEVER
+  RUNNING
+  SUCCESS
+  FAILED
+  PARTIAL
+}
+
+enum EstimateSource {
+  MANUAL
+  IGDB
+  UNKNOWN
+}
+
+enum ReminderKind {
+  STEAM_REVIEW
+  RECOVERY
+}
+
+enum ReminderStatus {
+  PENDING
+  DISMISSED
+  COMPLETED
+}
+
+enum EventType {
+  MILESTONE
+  STORY_FINISHED
+  GOAL_REACHED
+  RESTARTED
+  RETURNED
+  PAUSED
+  RETIRED
+  CORRECTION
+}
+
+model UserSettings {
+  userId                  String   @id
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timezone                String   @default("Europe/Riga")
+  rotationLimit           Int      @default(4)
+  reservePercent          Int      @default(25)
+  observationStartedAt    DateTime @default(now()) @db.Timestamptz(3)
+  capacityOverrideMinutes Int?
+  reviewRemindersEnabled  Boolean  @default(true)
+
+  @@map("user_settings")
+}
+
+model SteamSource {
+  userId         String     @id
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steamId64      String     @db.VarChar(20)
+  sourceVerified Boolean    @default(false)
+  syncStatus     SyncStatus @default(NEVER)
+  lastSuccessAt  DateTime?  @db.Timestamptz(3)
+  lastAttemptAt  DateTime?  @db.Timestamptz(3)
+
+  @@map("steam_source")
+}
+
+model Game {
+  id                String                  @id @default(uuid())
+  steamAppId        Int?                    @unique
+  title             String
+  coverUrl          String?
+  igdbId            Int?
+  manualOwnerId     String?
+  manualOwner       User?                   @relation(fields: [manualOwnerId], references: [id], onDelete: Cascade)
+  metadataUpdatedAt DateTime?               @db.Timestamptz(3)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @db.Timestamptz(3)
+  userGames         UserGame[]
+  achievements      AchievementDefinition[]
+  estimates         MetadataEstimate[]
+
+  @@index([manualOwnerId])
+  @@map("game")
+}
+
+model UserGame {
+  id               String                  @id @default(uuid())
+  userId           String
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId           String
+  game             Game                    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  activityState    ActivityState           @default(UNPLAYED)
+  storyState       StoryState              @default(UNKNOWN)
+  nextObjective    String?
+  difficulty       String?
+  manualPriority   Int                     @default(0)
+  firstLocalPlayAt DateTime?               @db.Timestamptz(3)
+  lastLocalPlayAt  DateTime?               @db.Timestamptz(3)
+  steamOwned       Boolean?
+  createdAt        DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
+  goals            GameGoal[]
+  attempts         GameAttempt[]
+  gamingSessions   GamingSession[]
+  events           GameEvent[]
+  rotationSlot     RotationSlot?
+  queueEntry       QueueEntry?
+  snapshots        SteamPlaytimeSnapshot[]
+  achievements     UserAchievement[]
+  roadmapItems     RoadmapItem[]
+  reminders        Reminder[]
+
+  @@unique([userId, gameId])
+  @@unique([id, userId])
+  @@index([userId, activityState])
+  @@index([userId, lastLocalPlayAt])
+  @@map("user_game")
+}
+
+model GameGoal {
+  id               String          @id @default(uuid())
+  userGameId       String
+  userGame         UserGame        @relation(fields: [userGameId], references: [id], onDelete: Cascade)
+  type             GoalType
+  status           GoalStatus      @default(OPEN)
+  customLabel      String?
+  remainingMinutes Int?
+  estimateSource   EstimateSource  @default(UNKNOWN)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  reachedAt        DateTime?       @db.Timestamptz(3)
+  supersededAt     DateTime?       @db.Timestamptz(3)
+  attempts         GameAttempt[]
+  sessions         GamingSession[]
+  events           GameEvent[]
+  roadmapItems     RoadmapItem[]
+
+  @@index([userGameId, status])
+  @@map("game_goal")
+}
+
+model GameAttempt {
+  id                         String          @id @default(uuid())
+  userGameId                 String
+  userGame                   UserGame        @relation(fields: [userGameId], references: [id], onDelete: Cascade)
+  goalId                     String?
+  goal                       GameGoal?       @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  ordinal                    Int
+  state                      AttemptState    @default(ACTIVE)
+  startedAt                  DateTime?       @db.Timestamptz(3)
+  endedAt                    DateTime?       @db.Timestamptz(3)
+  restartKind                RestartKind     @default(UNKNOWN)
+  estimatedHistoricalMinutes Int?
+  createdAt                  DateTime        @default(now()) @db.Timestamptz(3)
+  sessions                   GamingSession[]
+  events                     GameEvent[]
+
+  @@unique([userGameId, ordinal])
+  @@map("game_attempt")
+}
+
+model GamingSession {
+  id             String             @id @default(uuid())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userGameId     String
+  userGame       UserGame           @relation(fields: [userGameId, userId], references: [id, userId], onDelete: Cascade)
+  attemptId      String?
+  attempt        GameAttempt?       @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  goalId         String?
+  goal           GameGoal?          @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  state          GamingSessionState @default(RUNNING)
+  trackingMode   TrackingMode       @default(TIMER)
+  timePrecision  TimePrecision      @default(EXACT)
+  startedAt      DateTime?          @db.Timestamptz(3)
+  endedAt        DateTime?          @db.Timestamptz(3)
+  localDate      DateTime           @db.Date
+  timezone       String
+  elapsedSeconds Int?
+  breakSeconds   Int?
+  activeSeconds  Int                @default(0)
+  playMode       PlayMode           @default(COMMITTED)
+  purpose        PlayPurpose        @default(OTHER)
+  mood           Mood?
+  progress       SessionProgress?
+  updateText     String?
+  stopReason     StopReason?
+  version        Int                @default(0)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
+  breaks         SessionBreak[]
+  events         GameEvent[]
+
+  @@index([userId, startedAt])
+  @@index([userId, localDate])
+  @@index([userGameId, createdAt])
+  @@map("gaming_session")
+}
+
+model SessionBreak {
+  id              String        @id @default(uuid())
+  gamingSessionId String
+  gamingSession   GamingSession @relation(fields: [gamingSessionId], references: [id], onDelete: Cascade)
+  startedAt       DateTime?     @db.Timestamptz(3)
+  endedAt         DateTime?     @db.Timestamptz(3)
+  durationSeconds Int?
+  position        Int
+
+  @@unique([gamingSessionId, position])
+  @@map("session_break")
+}
+
+model GameEvent {
+  id             String         @id @default(uuid())
+  userGameId     String
+  userGame       UserGame       @relation(fields: [userGameId], references: [id], onDelete: Cascade)
+  sessionId      String?
+  session        GamingSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  goalId         String?
+  goal           GameGoal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  attemptId      String?
+  attempt        GameAttempt?   @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  eventType      EventType
+  occurredAt     DateTime       @default(now()) @db.Timestamptz(3)
+  localDate      DateTime       @db.Date
+  source         String         @default("USER")
+  shortLabel     String?
+  correctionOfId String?
+  correctionOf   GameEvent?     @relation("EventCorrections", fields: [correctionOfId], references: [id], onDelete: SetNull)
+  corrections    GameEvent[]    @relation("EventCorrections")
+
+  @@index([userGameId, occurredAt])
+  @@map("game_event")
+}
+
+model RotationSlot {
+  userGameId String   @id
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userGame   UserGame @relation(fields: [userGameId, userId], references: [id, userId], onDelete: Cascade)
+  position   Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, position])
+  @@unique([userGameId, userId])
+  @@map("rotation_slot")
+}
+
+model QueueEntry {
+  userGameId String   @id
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userGame   UserGame @relation(fields: [userGameId, userId], references: [id, userId], onDelete: Cascade)
+  position   Int
+  reason     String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, position])
+  @@unique([userGameId, userId])
+  @@map("queue_entry")
+}
+
+model SteamPlaytimeSnapshot {
+  id            String    @id @default(uuid())
+  userGameId    String
+  userGame      UserGame  @relation(fields: [userGameId], references: [id], onDelete: Cascade)
+  steamId64     String    @db.VarChar(20)
+  fetchedAt     DateTime  @db.Timestamptz(3)
+  totalMinutes  Int
+  recentMinutes Int?
+  lastPlayedAt  DateTime? @db.Timestamptz(3)
+
+  @@unique([userGameId, steamId64, fetchedAt])
+  @@map("steam_playtime_snapshot")
+}
+
+model AchievementDefinition {
+  id               String            @id @default(uuid())
+  gameId           String
+  game             Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  apiName          String
+  title            String
+  description      String?
+  hidden           Boolean           @default(false)
+  iconUrl          String?
+  userAchievements UserAchievement[]
+
+  @@unique([gameId, apiName])
+  @@map("achievement_definition")
+}
+
+model UserAchievement {
+  userGameId              String
+  userGame                UserGame              @relation(fields: [userGameId], references: [id], onDelete: Cascade)
+  achievementDefinitionId String
+  achievementDefinition   AchievementDefinition @relation(fields: [achievementDefinitionId], references: [id], onDelete: Cascade)
+  unlocked                Boolean?
+  unlockAt                DateTime?             @db.Timestamptz(3)
+  fetchedAt               DateTime              @default(now()) @db.Timestamptz(3)
+
+  @@id([userGameId, achievementDefinitionId])
+  @@index([achievementDefinitionId])
+  @@map("user_achievement")
+}
+
+model MetadataEstimate {
+  id           String         @id @default(uuid())
+  gameId       String
+  game         Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  source       EstimateSource
+  goalMapping  GoalType
+  totalSeconds Int
+  sampleCount  Int?
+  fetchedAt    DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@unique([gameId, source, goalMapping])
+  @@map("metadata_estimate")
+}
+
+model Roadmap {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monthStart      DateTime      @db.Date
+  capacityMinutes Int
+  reserveMinutes  Int
+  source          String
+  coverageDays    Int           @default(0)
+  version         Int           @default(0)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  items           RoadmapItem[]
+
+  @@unique([userId, monthStart])
+  @@map("roadmap")
+}
+
+model RoadmapItem {
+  id               String         @id @default(uuid())
+  roadmapId        String
+  roadmap          Roadmap        @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  userGameId       String
+  userGame         UserGame       @relation(fields: [userGameId], references: [id], onDelete: Cascade)
+  goalId           String?
+  goal             GameGoal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  allocatedMinutes Int
+  position         Int
+  estimateSource   EstimateSource @default(UNKNOWN)
+  manualOverride   Boolean        @default(false)
+
+  @@unique([roadmapId, position])
+  @@unique([roadmapId, userGameId])
+  @@map("roadmap_item")
+}
+
+model ObservationExclusion {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate DateTime @db.Date
+  reason    String?
+
+  @@id([userId, localDate])
+  @@map("observation_exclusion")
+}
+
+model Reminder {
+  id         String         @id @default(uuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userGameId String
+  userGame   UserGame       @relation(fields: [userGameId, userId], references: [id, userId], onDelete: Cascade)
+  kind       ReminderKind
+  status     ReminderStatus @default(PENDING)
+  dueAt      DateTime       @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, status, dueAt])
+  @@map("reminder")
+}
+
+model SyncRun {
+  id            String     @id @default(uuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider      String     @default("STEAM")
+  status        SyncStatus @default(RUNNING)
+  importedCount Int        @default(0)
+  updatedCount  Int        @default(0)
+  errorCode     String?
+  startedAt     DateTime   @default(now()) @db.Timestamptz(3)
+  endedAt       DateTime?  @db.Timestamptz(3)
+
+  @@index([userId, startedAt])
+  @@map("sync_run")
+}
+
+model IdempotencyRecord {
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key               String
+  operation         String
+  requestHash       String
+  responseReference String?
+  expiresAt         DateTime @db.Timestamptz(3)
+
+  @@id([userId, key])
+  @@index([expiresAt])
+  @@map("idempotency_record")
 }
