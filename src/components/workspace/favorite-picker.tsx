@@ -1,0 +1,8 @@
+'use client';
+import {useState} from 'react';
+export default function FavoritePicker({games}:{games:{id:string;title:string;favorite:boolean;played:boolean}[]}){
+ const [query,setQuery]=useState('');const [selection,setSelection]=useState<string[]>([]);
+ const available=new Set(games.filter(g=>!g.favorite).map(g=>g.id));const selected=selection.filter(id=>available.has(id));
+ const matches=games.filter(g=>query.toLowerCase().trim().split(/\s+/).every(w=>g.title.toLowerCase().includes(w))).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||Number(b.played)-Number(a.played)||a.title.localeCompare(b.title));
+ return <form className="gj-edit-form" method="post" action="/api/profile/mutate"><input type="hidden" name="operation" value="favorites"/><label>Find games you enjoyed<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your library…"/></label><p className="gj-muted gj-small">{selected.length} new favorites selected · {matches.length} matches · Showing up to 100</p><div className="gj-collection-choices">{matches.slice(0,100).map(g=><label key={g.id}><input type="checkbox" className="gj-inline-check" checked={g.favorite||selected.includes(g.id)} disabled={g.favorite} onChange={()=>setSelection(old=>old.includes(g.id)?old.filter(id=>id!==g.id):[...old,g.id].slice(0,100))}/>{g.title}{g.favorite?' · Already a favorite':g.played?' · Played':''}</label>)}</div>{selected.map(id=><input type="hidden" name="favorites" value={id} key={id}/>)}<button className="gj-button" disabled={!selected.length}>Save favorites</button><p className="gj-muted gj-small">This adds favorites without removing existing memberships or creating completion records.</p></form>;
+}

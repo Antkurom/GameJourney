@@ -1,3 +1,4 @@
+import { mutationResponse } from "@/lib/mutation-feedback";
 import { isTrustedMutation } from '@/lib/request-origin';
 import { auth } from '@/lib/auth';
 import prisma from '@/lib/prisma';
@@ -26,7 +27,7 @@ function dateField(value:string, today:Date) {
   const d=new Date(`${value}T00:00:00Z`);
   if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==value||d>today) throw new Invalid('invalid'); return d;
 }
-export async function POST(request:Request) {
+async function mutate(request:Request) {
   if (!isTrustedMutation(request)) return new Response('Invalid origin',{status:403});
   const session=await auth.api.getSession({headers:request.headers});
   if(!session) return new Response(null,{status:303,headers:{Location:'/login'}});
@@ -130,4 +131,8 @@ export async function POST(request:Request) {
     if(code==='P2002'||code==='P2034') return redirect('conflict');
     console.error('Session mutation failed',error); return redirect('failed');
   }
+}
+
+export async function POST(request:Request) {
+  return mutationResponse(request, await mutate(request));
 }

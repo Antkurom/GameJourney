@@ -30,6 +30,8 @@ model User {
   syncRuns           SyncRun[]
   idempotencyRecords IdempotencyRecord[]
   manualGames        Game[]
+  libraryCollections LibraryCollection[]
+  gamingProfile      GamingProfile?
 
   @@unique([email])
   @@map("user")
@@ -256,6 +258,8 @@ model Game {
   igdbId            Int?
   manualOwnerId     String?
   manualOwner       User?                   @relation(fields: [manualOwnerId], references: [id], onDelete: Cascade)
+  storeGenres       String[]                @default([])
+  genresCheckedAt   DateTime?               @db.Timestamptz(3)
   metadataUpdatedAt DateTime?               @db.Timestamptz(3)
   createdAt         DateTime                @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime                @updatedAt @db.Timestamptz(3)
@@ -268,31 +272,32 @@ model Game {
 }
 
 model UserGame {
-  id               String                  @id @default(uuid())
-  userId           String
-  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  gameId           String
-  game             Game                    @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  activityState    ActivityState           @default(UNPLAYED)
-  storyState       StoryState              @default(UNKNOWN)
-  nextObjective    String?
-  difficulty       String?
-  manualPriority   Int                     @default(0)
-  firstLocalPlayAt DateTime?               @db.Timestamptz(3)
-  lastLocalPlayAt  DateTime?               @db.Timestamptz(3)
-  steamOwned       Boolean?
-  createdAt        DateTime                @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
-  goals            GameGoal[]
-  attempts         GameAttempt[]
-  gamingSessions   GamingSession[]
-  events           GameEvent[]
-  rotationSlot     RotationSlot?
-  queueEntry       QueueEntry?
-  snapshots        SteamPlaytimeSnapshot[]
-  achievements     UserAchievement[]
-  roadmapItems     RoadmapItem[]
-  reminders        Reminder[]
+  id                    String                    @id @default(uuid())
+  userId                String
+  user                  User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId                String
+  game                  Game                      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  activityState         ActivityState             @default(UNPLAYED)
+  storyState            StoryState                @default(UNKNOWN)
+  nextObjective         String?
+  difficulty            String?
+  manualPriority        Int                       @default(0)
+  firstLocalPlayAt      DateTime?                 @db.Timestamptz(3)
+  lastLocalPlayAt       DateTime?                 @db.Timestamptz(3)
+  steamOwned            Boolean?
+  createdAt             DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                  @updatedAt @db.Timestamptz(3)
+  goals                 GameGoal[]
+  attempts              GameAttempt[]
+  gamingSessions        GamingSession[]
+  events                GameEvent[]
+  rotationSlot          RotationSlot?
+  queueEntry            QueueEntry?
+  snapshots             SteamPlaytimeSnapshot[]
+  achievements          UserAchievement[]
+  roadmapItems          RoadmapItem[]
+  reminders             Reminder[]
+  collectionMemberships LibraryCollectionMember[]
 
   @@unique([userId, gameId])
   @@unique([id, userId])
@@ -589,4 +594,42 @@ model IdempotencyRecord {
   @@id([userId, key])
   @@index([expiresAt])
   @@map("idempotency_record")
+}
+
+// User-owned library collections. Membership cannot cross user boundaries.
+model LibraryCollection {
+  id        String                    @id @default(uuid())
+  userId    String
+  user      User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String                    @db.VarChar(100)
+  name      String                    @db.VarChar(80)
+  members   LibraryCollectionMember[]
+  createdAt DateTime                  @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, key])
+  @@unique([id, userId])
+  @@map("library_collection")
+}
+
+model LibraryCollectionMember {
+  collectionId String
+  userGameId   String
+  userId       String
+  collection   LibraryCollection @relation(fields: [collectionId, userId], references: [id, userId], onDelete: Cascade)
+  userGame     UserGame          @relation(fields: [userGameId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@id([collectionId, userGameId])
+  @@index([userId, userGameId])
+  @@map("library_collection_member")
+}
+
+model GamingProfile {
+  userId              String    @id
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interests           String[]  @default([])
+  strategy            String    @default("balanced")
+  finishedAt          DateTime? @db.Timestamptz(3)
+  metadataRequestedAt DateTime? @db.Timestamptz(3)
+
+  @@map("gaming_profile")
 }

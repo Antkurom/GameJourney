@@ -12,7 +12,7 @@ export async function roadmapContext(userId:string, month:Date, db:Db=prisma) {
   const [exclusions,observed,games,actual,plan] = await Promise.all([
     db.observationExclusion.findMany({where:{userId,localDate:{gte:from,lt:today}},select:{localDate:true}}),
     db.gamingSession.groupBy({by:['localDate'],where:{userId,state:'FINALIZED',localDate:{gte:from,lt:today}},_sum:{activeSeconds:true}}),
-    db.userGame.findMany({where:{userId,activityState:{not:'RETIRED'}},include:{game:{select:{title:true}},rotationSlot:true,queueEntry:true,goals:{where:{status:{in:['OPEN','REACHED']}},orderBy:{createdAt:'desc'}},snapshots:{orderBy:{fetchedAt:'desc'},take:1}}}),
+    db.userGame.findMany({where:{userId,activityState:{not:'RETIRED'}},include:{game:{select:{title:true}},rotationSlot:true,queueEntry:true,collectionMemberships:{where:{collection:{key:'avoid'}},select:{collectionId:true},take:1},goals:{where:{status:{in:['OPEN','REACHED']}},orderBy:{createdAt:'desc'}},snapshots:{orderBy:{fetchedAt:'desc'},take:1}}}),
     db.gamingSession.groupBy({by:['userGameId','playMode'],where:{userId,state:'FINALIZED',localDate:{gte:month,lt:nextMonth(month)}},_sum:{activeSeconds:true}}),
     db.roadmap.findUnique({where:{userId_monthStart:{userId,monthStart:month}},include:{items:{where:{userGame:{userId}},orderBy:{position:'asc'},include:{userGame:{include:{game:true}}}}}}),
   ]);
@@ -22,6 +22,7 @@ export async function roadmapContext(userId:string, month:Date, db:Db=prisma) {
   const estimate=capacityEstimate(seconds,days,Math.round((nextMonth(month).getTime()-month.getTime())/DAY),prefs?.capacityOverrideMinutes??null);
   const candidates:Candidate[]=[];
   for(const g of games){
+    if (!g.rotationSlot && !g.queueEntry && g.collectionMemberships.length) continue;
     const open=g.goals.find(x=>x.status==='OPEN');
     if(!open && (g.goals.some(x=>x.status==='REACHED')||g.storyState==='FINISHED')) continue;
     const snap=g.snapshots[0],local=g.lastLocalPlayAt?.getTime()??0,steam=snap?.lastPlayedAt?.getTime()??0,lastPlay=Math.max(local,steam);

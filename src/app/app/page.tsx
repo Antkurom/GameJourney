@@ -10,7 +10,7 @@ export default async function OverviewPage() {
   const year = month.getUTCFullYear();
   const yearStart = new Date(Date.UTC(year, 0, 1));
   const yearEnd = new Date(Date.UTC(year + 1, 0, 1));
-  const [rotation, queue, tracked, completed, libraryCount, latest, roadmap] = await Promise.all([
+  const [rotation, queue, tracked, completed, libraryCount, latest, roadmap, profile] = await Promise.all([
     prisma.rotationSlot.findMany({ where: { userId: user.id }, orderBy: { position: "asc" }, include: { userGame: { include: { game: true } } } }),
     prisma.queueEntry.findMany({ where: { userId: user.id }, orderBy: { position: "asc" }, take: 3, include: { userGame: { include: { game: true } } } }),
     prisma.gamingSession.aggregate({ where: { userId: user.id, state: "FINALIZED" }, _sum: { activeSeconds: true }, _count: true }),
@@ -18,11 +18,13 @@ export default async function OverviewPage() {
     prisma.userGame.count({ where: { userId: user.id } }),
     prisma.gamingSession.findFirst({ where: { userId: user.id, state: "FINALIZED" }, orderBy: { createdAt: "desc" }, include: { userGame: { include: { game: true } } } }),
     prisma.roadmap.findUnique({ where: { userId_monthStart: { userId: user.id, monthStart: month } } }),
+    prisma.gamingProfile.findUnique({where:{userId:user.id},select:{finishedAt:true}}),
   ]);
   const limit = prefs?.rotationLimit ?? 4;
   const current = rotation[0]?.userGame;
   return <>
     <PageHeading eyebrow="YOUR PERSONAL GAMING SPACE" title={`Welcome, ${user.name}`} description="Make time for the games you love. Progress at your own pace." />
+    {!profile?.finishedAt?<Panel title="Make GameJourney your own"><p>Import games, choose your interests and find your first recommendations. All steps are optional.</p><Link className="gj-button" href="/app/guide">Getting started</Link></Panel>:<Link className="gj-text-link" href="/app/guide">Getting started · Find your own approach →</Link>}
     <div className="gj-overview-grid">
       <section className="gj-hero"><p className="gj-eyebrow">{current ? "PICK UP WHERE YOU LEFT OFF" : "YOUR NEXT ADVENTURE"}</p><h2>{current?.game.title ?? "A journey worth playing"}</h2><p>{current?.nextObjective ?? (current ? "Return whenever you are ready." : "Build a collection of the games you already own, choose your priorities and make the most of your gaming time.")}</p>{current && latest?.userGameId === current.id && latest.updateText && <p className="gj-muted">Last update: {latest.updateText}</p>}<Link className="gj-button" href={current ? `/app/library/${current.id}` : "/app/library"}>{current ? "View game" : "Explore your library"} <span aria-hidden="true">→</span></Link></section>
       <div className="gj-metrics gj-metrics-side"><Metric title="Tracked playtime" value={duration(tracked._sum.activeSeconds ?? 0)} detail="All finalized local sessions" /><Metric title="Games completed this year" value={completed.length} detail={`Distinct games with a recorded goal completion in ${year}`} /><Metric title="Games in library" value={libraryCount} /></div>

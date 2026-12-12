@@ -1,3 +1,4 @@
+import { mutationResponse } from "@/lib/mutation-feedback";
 import { isTrustedMutation } from '@/lib/request-origin';
 import { auth } from '@/lib/auth';
 import prisma from '@/lib/prisma';
@@ -7,7 +8,7 @@ import { currentMonth } from '@/lib/workspace';
 import { roadmapContext } from '@/lib/roadmap';
 import { DAY, monthFrom, parseHours } from '@/lib/roadmap-math';
 class Invalid extends Error {}
-export async function POST(request:Request){
+async function mutate(request:Request){
   if (!isTrustedMutation(request)) return new Response('Invalid origin',{status:403});
   const session=await auth.api.getSession({headers:request.headers});
   if(!session)return new Response(null,{status:303,headers:{Location:'/login'}});
@@ -80,4 +81,8 @@ export async function POST(request:Request){
     try{revalidatePath('/app','layout');}catch(error){console.error('Roadmap revalidation failed',error);}
     return go(notice,notice==='settings_saved'||notice==='observation_saved');
   }catch(error){if(error instanceof Invalid)return go(error.message,error.message==='draft_changed'||error.message==='confirm');if((error as {code?:string})?.code==='P2034')return go('conflict');console.error('Roadmap mutation failed',error);return go('failed');}
+}
+
+export async function POST(request:Request) {
+  return mutationResponse(request, await mutate(request));
 }

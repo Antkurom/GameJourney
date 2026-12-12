@@ -1,3 +1,4 @@
+import { mutationResponse } from "@/lib/mutation-feedback";
 import { isTrustedMutation } from '@/lib/request-origin';
 import { auth } from '@/lib/auth';
 import prisma from '@/lib/prisma';
@@ -10,7 +11,7 @@ const go=(notice:string,game?:string)=>{
  return new Response(null,{status:303,headers:{Location:`/app/rotation?${params}${params.has('game')?'#activate':''}`,'Cache-Control':'no-store'}});
 };
 class Invalid extends Error {}
-export async function POST(request:Request){
+async function mutate(request:Request){
   if (!isTrustedMutation(request)) return new Response('Invalid origin',{status:403});
   const session=await auth.api.getSession({headers:request.headers});
   if(!session) return new Response(null,{status:303,headers:{Location:'/login'}});
@@ -111,6 +112,14 @@ export async function POST(request:Request){
       throw new Invalid('invalid');
     },{isolationLevel:'Serializable'});
     try{revalidatePath('/app','layout');}catch(error){console.error('Rotation revalidation failed',error);}
+    if(op==='enqueue'&&f('returnTo')==='library'){
+      const params=new URLSearchParams({notice});const collection=f('collection');if(collection&&collection.length<=100)params.set('collection',collection);
+      return new Response(null,{status:303,headers:{Location:`/app/library?${params}`,'Cache-Control':'no-store'}});
+    }
     return go(notice,op==='pause'?pending:undefined);
   }catch(error){if(error instanceof Invalid)return go(error.message,pending);const code=(error as {code?:string})?.code;if(code==='P2002'||code==='P2034')return go('conflict',pending);console.error('Rotation mutation failed',error);return go('failed',pending);}
+}
+
+export async function POST(request:Request) {
+  return mutationResponse(request, await mutate(request));
 }

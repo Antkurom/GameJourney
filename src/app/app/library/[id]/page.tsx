@@ -2,6 +2,8 @@ import Link from "@/components/workspace/fresh-link";
 import { notFound } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { requireUser, duration, label } from '@/lib/workspace';
+import { listCollections } from '@/lib/collections';
+import { feedbackFor } from '@/lib/mutation-feedback';
 import { PageHeading, Panel, Metric, Empty } from '@/components/workspace/ui';
 
 const notices: Record<string,string> = {
@@ -12,8 +14,10 @@ const Field = ({id,operation,goalId}:{id:string;operation:string;goalId?:string}
 export default async function GamePage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{notice?:string}>}) {
   const user = await requireUser();
   const {id}=await params;
-  const game=await prisma.userGame.findFirst({where:{id,userId:user.id},include:{game:{include:{estimates:{where:{source:'IGDB'}}}},goals:{orderBy:{createdAt:'desc'}},rotationSlot:true,queueEntry:true,attempts:{orderBy:{ordinal:'desc'},include:{sessions:{where:{state:'FINALIZED'},select:{activeSeconds:true}}}},snapshots:{orderBy:{fetchedAt:'desc'},take:1},gamingSessions:{where:{state:'FINALIZED'},orderBy:{createdAt:'desc'},take:5}}});
+  const game=await prisma.userGame.findFirst({where:{id,userId:user.id},include:{collectionMemberships:{include:{collection:true}},game:{include:{estimates:{where:{source:'IGDB'}}}},goals:{orderBy:{createdAt:'desc'}},rotationSlot:true,queueEntry:true,attempts:{orderBy:{ordinal:'desc'},include:{sessions:{where:{state:'FINALIZED'},select:{activeSeconds:true}}}},snapshots:{orderBy:{fetchedAt:'desc'},take:1},gamingSessions:{where:{state:'FINALIZED'},orderBy:{createdAt:'desc'},take:5}}});
   if(!game) notFound();
+  const personal=await listCollections(user.id);
+  const membershipKeys=new Set(game.collectionMemberships.map(m=>m.collection.key));
   const tracked=await prisma.gamingSession.aggregate({where:{userId:user.id,userGameId:id,state:'FINALIZED'},_sum:{activeSeconds:true}});
   const goal=game.goals.find(g=>g.status==='OPEN');
   const latest=game.goals[0];
@@ -23,9 +27,10 @@ export default async function GamePage({params,searchParams}:{params:Promise<{id
   return <>
     <Link className="gj-text-link" href="/app/library">← Library</Link>
     <PageHeading title={game.game.title} description={`${status} · Story: ${label(game.storyState)}`} action={game.game.steamAppId?<a className="gj-button gj-button-outline" href={`https://store.steampowered.com/app/${game.game.steamAppId}/`} target="_blank" rel="noreferrer">Open on Steam ↗</a>:undefined}/>
-    {notice && Object.hasOwn(notices,notice) && <p role="status" className="gj-notice">{notices[notice]}</p>}
+    {notice && <p role="status" className="gj-notice">{notices[notice]??feedbackFor(`/app/library?notice=${encodeURIComponent(notice)}`).message}</p>}
     <Link className="gj-button" href={`/app/activity?game=${encodeURIComponent(id)}`}>Play / log session</Link>
     <div className="gj-metrics"><Metric title="Tracked playtime" value={duration(tracked._sum.activeSeconds??0)}/><Metric title="Steam playtime" value={game.snapshots[0]?duration(game.snapshots[0].totalMinutes*60):'Unknown'}/><Metric title="Attempts" value={game.attempts.length}/></div>
+    <Panel title="Collections"><form key={personal.map(c=>c.key+String(membershipKeys.has(c.key))).join('|')} method="post" action="/api/collections/mutate" className="gj-edit-form"><input type="hidden" name="operation" value="membership"/><input type="hidden" name="game" value={id}/><div className="gj-collection-choices">{personal.map(c=><label key={c.key}><input type="hidden" name="visible" value={c.key}/><input className="gj-inline-check" type="checkbox" name="membership" value={c.key} defaultChecked={membershipKeys.has(c.key)}/>{c.name}</label>)}</div><button className="gj-button">Save collections</button></form><Link className="gj-text-link" href="/app/library">Create or organize collections in Library →</Link></Panel>
     <Panel title="Rotation and attempts">
       <p className="gj-muted">{game.rotationSlot?'Active commitment':game.queueEntry?'In upcoming queue':label(game.activityState)}</p>
       <div className="gj-timer-actions">{game.rotationSlot?<form method="post" action="/api/rotation/mutate"><input type="hidden" name="operation" value="pause"/><input type="hidden" name="game" value={id}/><button className="gj-button gj-button-outline">Pause game</button></form>:game.activityState==='RETIRED'?<form method="post" action="/api/rotation/mutate"><input type="hidden" name="operation" value="restore"/><input type="hidden" name="game" value={id}/><button className="gj-button">Restore game</button></form>:<><Link className="gj-button" href={`/app/rotation?game=${id}#activate`}>Add / return to rotation</Link>{!game.queueEntry&&<form method="post" action="/api/rotation/mutate"><input type="hidden" name="operation" value="enqueue"/><input type="hidden" name="game" value={id}/><button className="gj-button gj-button-outline">Add to queue</button></form>}</>}</div>
