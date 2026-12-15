@@ -1,6 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
-export const personalCollections=[{key:'favorites',name:'Favorites'},{key:'want',name:'Want to play'},{key:'avoid',name:'Don’t want to play'}] as const;
+export const personalCollections=[{key:'favorites',name:'Favorites'},{key:'want',name:'Want to play'},{key:'avoid',name:'Don’t want to play'},{key:'online',name:'Online / ongoing games'}] as const;
 export const systemCollections=[{key:'all',name:'All games'},{key:'uncategorized',name:'Uncategorized'},{key:'playing',name:'Playing'},{key:'paused',name:'Stopped / paused'},{key:'completed',name:'Completed'},{key:'full',name:'100% completed'},{key:'retired',name:'Abandoned / retired'},{key:'unplayed',name:'Unplayed'}] as const;
 export function collectionName(raw:string){return raw.trim().replace(/\s+/g,' ');}
 export function customKey(name:string){return `custom:${name.toLowerCase()}`;}

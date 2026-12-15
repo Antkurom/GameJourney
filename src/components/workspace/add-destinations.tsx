@@ -1,0 +1,15 @@
+'use client';
+import {useState} from 'react';
+type Game={id:string;title:string;active?:boolean};
+type Collection={key:string;name:string};
+const goals=[['KEEP','Keep existing goal (only if set)'],['EXPERIENCE','Experience the game'],['MAIN_STORY','Main story'],['STORY_AND_EXTRAS','Story and extras'],['FULL_COMPLETION','100% in-game completion'],['ALL_ACHIEVEMENTS','All achievements'],['CUSTOM','Custom goal']] as const;
+export default function AddDestinations({games,collections,limit,occupied}:{games:Game[];collections:Collection[];limit:number;occupied:number}){
+ const [commitment,setCommitment]=useState('none');
+ const [keys,setKeys]=useState<string[]>([]);
+ const fresh=games.filter(g=>!g.active),needed=occupied+fresh.length;
+ const tooMany=commitment==='active'&&needed>10;
+ return <div className="gj-destination-fields"><details className="gj-collection-tools" open><summary>Add to…</summary><p className="gj-muted gj-small">Select any personal collections and optionally choose the queue or active rotation. Existing memberships stay saved.</p><div className="gj-collection-choices">{collections.map(c=><label key={c.key}><input type="checkbox" className="gj-inline-check" name="collectionKeys" value={c.key} checked={keys.includes(c.key)} onChange={e=>setKeys(old=>e.target.checked?[...old,c.key]:old.filter(k=>k!==c.key))}/>{c.name}</label>)}</div><fieldset className="gj-profile-fieldset"><legend>Playing plans (optional)</legend>{[['none','Leave playing plans unchanged'],['queue','Add to upcoming queue'],['active','Add to active rotation']].map(([value,label])=><label key={value} className="gj-destination-radio"><input type="radio" className="gj-inline-check" name="commitment" value={value} checked={commitment===value} onChange={()=>setCommitment(value)}/>{label}</label>)}</fieldset></details>
+ {commitment==='active'&&<div className="gj-edit-form"><p>{occupied} / {limit} active slots occupied · {fresh.length} additional games</p>{needed>limit&&!tooMany&&<label>Increase active slot limit<input type="number" name="newLimit" min={needed} max={10} step={1} required defaultValue={needed}/></label>}{tooMany&&<p role="alert">There are not enough slots, even at the maximum of 10. Select fewer games or add them to the queue.</p>}{fresh.map(g=><label key={g.id}>Goal for {g.title}<select name={`goal:${g.id}`} defaultValue="" required><option value="" disabled>Choose a goal</option>{goals.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><small className="gj-muted">Custom goal (only if selected)</small><input name={`custom:${g.id}`} maxLength={150} placeholder="Optional custom goal text"/></label>)}</div>}
+ <button className="gj-button" name="operation" value="organize" disabled={!games.length||(!keys.length&&commitment==='none')||tooMany||games.length>100}>Apply to {games.length} {games.length===1?'game':'games'}</button>{games.length>100&&<p className="gj-muted gj-small">Select at most 100 games at a time for this operation.</p>}
+ </div>;
+}

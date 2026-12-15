@@ -225,3 +225,19 @@
 @media(max-width:480px){.gj-collection-art-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gj-collection-art-choice .gj-cover{min-height:100px;}}
 
 .gj-mood-result .gj-cover{aspect-ratio:2/3;width:100%;min-height:120px;}
+
+/* Release usability: single-field autocomplete and visible import activity. */
+.gj-autocomplete{position:relative;min-width:0;}
+.gj-autocomplete-results{position:absolute;top:100%;left:0;right:0;z-index:25;background:var(--gj-bg);border:1px solid var(--gj-border);border-radius:8px;max-height:260px;overflow:auto;box-shadow:0 12px 28px #0005;padding:4px;}
+.gj-autocomplete-results button{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:0;padding:10px;border:0;border-radius:6px;color:var(--gj-text);background:transparent;text-align:left;overflow-wrap:anywhere;}
+.gj-autocomplete-results button[aria-selected=true],.gj-autocomplete-results button:hover{background:#344139;}
+.gj-autocomplete-results small{color:inherit;opacity:.8;}
+.gj-autocomplete-results p{padding:10px;}
+.gj-import-progress{width:100%;accent-color:#B6D8A5;}
+.gj-tour-card{margin-bottom:1rem;}
+.gj-practice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;}
+.gj-practice-game{min-width:0;border:1px solid var(--gj-border);border-radius:10px;padding:8px;display:grid;align-content:start;gap:8px;}
+.gj-practice-game .gj-cover{aspect-ratio:2/3;width:100%;height:auto;}
+.gj-practice-game select{width:100%;}
+.gj-destination-fields{display:grid;gap:12px;max-width:620px;}.gj-destination-radio{display:block;padding:5px 0;}.gj-destination-fields fieldset{margin-top:8px;}.gj-destination-fields details > summary{font-weight:600;}.gj-destination-fields label small{display:block;margin:6px 0 2px;}
+.gj-account-settings{display:grid;gap:14px;}.gj-account-settings details{border-top:1px solid var(--gj-border);padding-top:12px;}.gj-danger{color:#ffd9db;border-color:#b86d72;}

@@ -6,6 +6,7 @@ import prisma from "@/lib/prisma";
 import Navigation from "@/components/workspace/navigation";
 import LogoutButton from "@/components/auth/logout-button";
 import "./workspace.css";
+import WorkspaceTour from "@/components/workspace/workspace-tour";
 import MutationFeedback from "@/components/workspace/mutation-feedback";
 import SessionClock from "@/components/workspace/session-clock";
 import { timerTotals } from "@/lib/session-time";
@@ -34,7 +35,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     </aside>
     <div className="gj-content">
       <header className="gj-topbar"><div className="gj-topbar-status"><span className="gj-status-dot" data-connected={!!steam?.lastSuccessAt} />{steam?.lastSuccessAt ? "Steam library imported" : "Steam not synchronized"}</div><div className="gj-account"><span className="gj-avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span><span className="gj-account-name">{user.name}</span><LogoutButton /></div></header>
-      <main className="gj-main" id="workspace-main">{children}</main><MutationFeedback />
+      <main className="gj-main" id="workspace-main"><WorkspaceTour/>{children}</main><MutationFeedback />
     </div>
     <footer className="gj-session-bar"><div className="gj-session-icon" aria-hidden="true">◷</div><div className="gj-session-copy"><strong>{session ? session.userGame.game.title : "No active gaming session"}</strong><small>{session&&totals?<SessionClock key={`${session.id}-${session.version}`} active={totals.activeSeconds} elapsed={totals.elapsedSeconds} breakTime={totals.breakSeconds} state={session.state} serverNow={now.getTime()} compact/>:"Track your next gaming session."}</small></div><Link className="gj-button gj-button-outline" href="/app/activity">{session?"Open timer":"Start session"}</Link></footer>
   </div>;

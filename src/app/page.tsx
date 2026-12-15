@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./landing.css";
+import {publicSiteUrl} from "@/lib/site-url";
 
 export const metadata: Metadata = {
+  alternates:{canonical:publicSiteUrl()+"/"},
+  openGraph:{title:"GameJourney — Make time for the games you love",description:"Organize your games, track sessions and discover your next adventure at your own pace.",url:publicSiteUrl()+"/",siteName:"GameJourney",type:"website"},
   title: "GameJourney — Make time for the games you love",
   description: "Organize your gaming backlog, focus on unfinished adventures, and build a flexible gaming roadmap around your own habits.",
 };

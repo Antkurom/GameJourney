@@ -4,6 +4,7 @@ import { isTrustedMutation } from '@/lib/request-origin';
 import { mutationResponse } from '@/lib/mutation-feedback';
 import { validInterests,validStrategy,eligible } from '@/lib/recommendations';
 import { profileGames,storeGenres } from '@/lib/profile';
+import {personalCollections,selectableKey} from '@/lib/collections';
 import { revalidatePath } from 'next/cache';
 class Invalid extends Error {}
 export async function POST(request:Request){
@@ -21,13 +22,25 @@ export async function POST(request:Request){
    if(raw.length>40||interests.length!==new Set(raw).size||!validStrategy(strategy))throw new Invalid('profile_invalid');
    await prisma.gamingProfile.upsert({where:{userId},create:{userId,interests,strategy},update:{interests,strategy}});notice='profile_saved';
    step=f('next')==='history'?'history':'preferences';
+  }else if(op==='practice'){
+   step='organize';const ids=[...new Set(form.getAll('games').map(String))];
+   if(ids.length>5||ids.some(id=>! /^[\w-]{1,100}$/.test(id)))throw new Invalid('profile_invalid');
+   await prisma.$transaction(async tx=>{
+    if(await tx.userGame.count({where:{userId,id:{in:ids}}})!==ids.length)throw new Invalid('profile_invalid');
+    for(const id of ids){const key=f(`category:${id}`);if(!key)continue;if(!selectableKey(key))throw new Invalid('profile_invalid');
+     const builtin=personalCollections.find(c=>c.key===key);
+     const col=builtin?await tx.libraryCollection.upsert({where:{userId_key:{userId,key}},create:{userId,key,name:builtin.name},update:{}}):await tx.libraryCollection.findUnique({where:{userId_key:{userId,key}}});
+     if(!col)throw new Invalid('profile_invalid');
+     await tx.libraryCollectionMember.createMany({data:[{userId,userGameId:id,collectionId:col.id}],skipDuplicates:true});
+    }
+   },{isolationLevel:'Serializable'});notice='practice_saved';step='preferences';
   }else if(op==='favorites'){
    step='history';const ids=[...new Set(form.getAll('favorites').map(String))];
    if(ids.length>100||ids.some(id=>! /^[\w-]{1,100}$/.test(id)))throw new Invalid('profile_invalid');
    await prisma.$transaction(async tx=>{
     if(await tx.userGame.count({where:{userId,id:{in:ids}}})!==ids.length)throw new Invalid('profile_invalid');
     if(ids.length){const collection=await tx.libraryCollection.upsert({where:{userId_key:{userId,key:'favorites'}},create:{userId,key:'favorites',name:'Favorites'},update:{}});await tx.libraryCollectionMember.createMany({data:ids.map(userGameId=>({userId,userGameId,collectionId:collection.id})),skipDuplicates:true});}
-   },{isolationLevel:'Serializable'});notice='favorites_saved';
+   },{isolationLevel:'Serializable'});notice='favorites_saved';step='recommend';
   }else if(op==='genres'){
    step='recommend';const now=new Date(),cutoff=new Date(now.getTime()-60000);
    // Claim a bounded metadata request before calling the external store.
@@ -48,7 +61,7 @@ export async function POST(request:Request){
     if(owned.length!==ids.length)throw new Invalid('profile_conflict');
     const last=await tx.queueEntry.aggregate({where:{userId},_max:{position:true}});
     await tx.queueEntry.createMany({data:ids.map((userGameId,i)=>({userId,userGameId,position:(last._max.position??-1)+1+i,reason:'Selected from getting started'}))});
-   },{isolationLevel:'Serializable'});notice='starter_queued';
+   },{isolationLevel:'Serializable'});notice='starter_queued';step='tour';
   }else if(op==='finish'||op==='skip'){
    step='recommend';const finishedAt=new Date();await prisma.gamingProfile.upsert({where:{userId},create:{userId,finishedAt},update:{finishedAt}});notice='guide_finished';
   }else throw new Invalid('profile_invalid');

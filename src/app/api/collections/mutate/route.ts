@@ -4,6 +4,7 @@ import { isTrustedMutation } from '@/lib/request-origin';
 import { mutationResponse } from '@/lib/mutation-feedback';
 import { collectionName,customKey,validCollectionName,personalCollections,selectableKey } from '@/lib/collections';
 import { revalidatePath } from 'next/cache';
+import {rotationCapacity} from '@/lib/release-helpers';
 import {localDate} from '@/lib/session-time';
 class Invalid extends Error {}
 export async function POST(request:Request){
@@ -15,7 +16,7 @@ export async function POST(request:Request){
  if(!form)return new Response('Invalid form',{status:400});
  const f=(k:string)=>{const v=form.get(k);return typeof v==='string'?v.trim():'';};
  const op=f('operation'),key=f('collection'),game=f('game');
- const detail=(op==='membership'||(op==='classify'&&f('returnTo')==='detail'))&&/^[\w-]{1,100}$/.test(game);
+ const detail=(op==='membership'||(['classify','organize'].includes(op)&&f('returnTo')==='detail'))&&/^[\w-]{1,100}$/.test(game);
  let destination=detail?`/app/library/${game}`:'/app/library';
  const filter=f('filter');
  if(!detail&&filter&&filter.length<=100)destination+=`?collection=${encodeURIComponent(filter)}`;
@@ -41,13 +42,60 @@ export async function POST(request:Request){
     if(result.count!==1)throw new Invalid('collection_invalid');
     destination='/app/library?collection=all';return 'collection_deleted';
    }
+   if(op==='organize'){
+    const ids=[...new Set(form.getAll('games').map(String))],keys=[...new Set(form.getAll('collectionKeys').map(String))],commitment=f('commitment');
+    if(!ids.length||ids.length>100||ids.some(id=>! /^[\w-]{1,100}$/.test(id))||keys.length>54||keys.some(k=>!selectableKey(k))||!['none','queue','active'].includes(commitment)||(!keys.length&&commitment==='none')||(detail&&(ids.length!==1||ids[0]!==game)))throw new Invalid('collection_invalid');
+    const items=await tx.userGame.findMany({where:{userId,id:{in:ids}},include:{goals:{where:{status:'OPEN'},take:1},rotationSlot:true,queueEntry:true}});
+    if(items.length!==ids.length)throw new Invalid('collection_invalid');
+    if(commitment!=='none'&&items.some(g=>g.activityState==='RETIRED'))throw new Invalid('collection_invalid');
+    for(const c of personalCollections.filter(c=>keys.includes(c.key)))await tx.libraryCollection.upsert({where:{userId_key:{userId,key:c.key}},create:{userId,key:c.key,name:c.name},update:{}});
+    const cols=await tx.libraryCollection.findMany({where:{userId,key:{in:keys}},select:{id:true}});
+    if(cols.length!==keys.length)throw new Invalid('collection_invalid');
+    if(cols.length)await tx.libraryCollectionMember.createMany({data:ids.flatMap(userGameId=>cols.map(c=>({userId,userGameId,collectionId:c.id}))),skipDuplicates:true});
+    if(commitment==='queue'){
+     const next=ids.filter(id=>items.some(g=>g.id===id&&!g.rotationSlot&&!g.queueEntry));
+     const max=await tx.queueEntry.aggregate({where:{userId},_max:{position:true}});
+     if(next.length)await tx.queueEntry.createMany({data:next.map((userGameId,i)=>({userId,userGameId,position:(max._max.position??-1)+1+i,reason:'Manual priority'}))});
+    }
+    if(commitment==='active'){
+     const prefs=await tx.userSettings.findUnique({where:{userId}}),slots=await tx.rotationSlot.findMany({where:{userId}}),newItems=ids.flatMap(id=>items.filter(g=>g.id===id&&!g.rotationSlot));
+     const current=prefs?.rotationLimit??4,limit=rotationCapacity(current,slots.length,newItems.length,f('newLimit'));
+     if(limit===null)throw new Invalid('rotation_capacity');
+     if(await tx.gamingSession.findFirst({where:{userId,userGameId:{in:newItems.map(g=>g.id)},state:{in:['RUNNING','PAUSED','FINISH_PENDING']}}}))throw new Invalid('finish_session');
+     if(limit!==current)await tx.userSettings.upsert({where:{userId},create:{userId,rotationLimit:limit},update:{rotationLimit:limit}});
+     const used=new Set(slots.map(s=>s.position)),now=new Date(),date=localDate(now,prefs?.timezone??'Europe/Riga');
+     for(const g of newItems){
+      const choice=f(`goal:${g.id}`),custom=f(`custom:${g.id}`),existing=g.goals[0];
+      let goalId=existing?.id;
+      if(choice==='KEEP'){if(!existing)throw new Invalid('goal_required');}
+      else{
+       const type=(['EXPERIENCE','MAIN_STORY','STORY_AND_EXTRAS','FULL_COMPLETION','ALL_ACHIEVEMENTS','CUSTOM'] as const).find(t=>t===choice);
+       if(!type||(type==='CUSTOM'&&(!custom||custom.length>150)))throw new Invalid('goal_required');
+       const customLabel=type==='CUSTOM'?custom:null;
+       if(existing?.type!==type||existing.customLabel!==customLabel){
+        if(existing)await tx.gameGoal.update({where:{id:existing.id},data:{status:'SUPERSEDED',supersededAt:now}});
+        const goal=await tx.gameGoal.create({data:{userGameId:g.id,type,customLabel}});goalId=goal.id;
+       }
+      }
+      await tx.gameAttempt.updateMany({where:{userGameId:g.id,state:{in:['ACTIVE','PAUSED']}},data:{goalId}});
+      let position=0;while(used.has(position))position++;used.add(position);
+      await tx.queueEntry.deleteMany({where:{userId,userGameId:g.id}});
+      await tx.rotationSlot.create({data:{userId,userGameId:g.id,position}});
+      await tx.userGame.update({where:{id:g.id},data:{activityState:'ACTIVE'}});
+      const paused=await tx.gameAttempt.findFirst({where:{userGameId:g.id,state:'PAUSED'},orderBy:{ordinal:'desc'}});
+      if(paused)await tx.gameAttempt.update({where:{id:paused.id},data:{state:'ACTIVE'}});
+      if(g.activityState==='PAUSED')await tx.gameEvent.create({data:{userGameId:g.id,eventType:'RETURNED',attemptId:paused?.id,occurredAt:now,localDate:date}});
+     }
+    }
+    return 'organized';
+   }
    if(op==='membership'){
     if(!detail||!await tx.userGame.findFirst({where:{id:game,userId},select:{id:true}}))throw new Invalid('collection_invalid');
     const keys=[...new Set(form.getAll('membership').map(String))];
-    if(keys.length>53||keys.some(k=>!selectableKey(k)))throw new Invalid('collection_invalid');
+    if(keys.length>54||keys.some(k=>!selectableKey(k)))throw new Invalid('collection_invalid');
     // Only update membership in collections actually displayed by this form, preserving concurrently created ones.
     const visible=[...new Set(form.getAll('visible').map(String))];
-    if(visible.length>53||visible.some(k=>!selectableKey(k))||keys.some(k=>!visible.includes(k)))throw new Invalid('collection_invalid');
+    if(visible.length>54||visible.some(k=>!selectableKey(k))||keys.some(k=>!visible.includes(k)))throw new Invalid('collection_invalid');
     for(const c of personalCollections.filter(c=>keys.includes(c.key)))await tx.libraryCollection.upsert({where:{userId_key:{userId,key:c.key}},create:{userId,...c},update:{}});
     const collections=await tx.libraryCollection.findMany({where:{userId,key:{in:visible}},select:{id:true,key:true}});
     if(keys.some(k=>!collections.some(c=>c.key===k)))throw new Invalid('collection_invalid');

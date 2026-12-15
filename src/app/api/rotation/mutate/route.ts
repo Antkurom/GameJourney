@@ -32,6 +32,7 @@ async function mutate(request:Request){
       }
       const game=await tx.userGame.findFirst({where:{id,userId},include:{goals:{where:{status:'OPEN'},take:1}}});
       if(!game) throw new Invalid('invalid');
+      let currentGoalId=game.goals[0]?.id;
       const queue=await tx.queueEntry.findMany({where:{userId},orderBy:{position:'asc'}});
       type Entry={userGameId:string;reason:string|null;createdAt:Date};
       const writeQueue=async(items:Entry[])=>{
@@ -52,7 +53,7 @@ async function mutate(request:Request){
         await guard(id);
         await tx.gameAttempt.updateMany({where:{userGameId:id,state:{in:['ACTIVE','PAUSED']}},data:{state:'ABANDONED',endedAt:now}});
         const max=await tx.gameAttempt.aggregate({where:{userGameId:id},_max:{ordinal:true}});
-        const attempt=await tx.gameAttempt.create({data:{userGameId:id,goalId:game.goals[0]?.id,ordinal:(max._max.ordinal??0)+1,restartKind:kind,startedAt:now,state:'ACTIVE'}});
+        const attempt=await tx.gameAttempt.create({data:{userGameId:id,goalId:currentGoalId,ordinal:(max._max.ordinal??0)+1,restartKind:kind,startedAt:now,state:'ACTIVE'}});
         await event(id,kind==='RESTART'?'RESTARTED':'RETURNED',attempt.id);
       };
       const active=slots.find(s=>s.userGameId===id);
@@ -61,6 +62,14 @@ async function mutate(request:Request){
         if(game.activityState==='RETIRED') throw new Invalid('retired');
         await guard(id);
         const choice=f('attempt'); if(!['continue','new_continue','restart'].includes(choice)) throw new Invalid('invalid');
+        const goalChoice=f('goal'),custom=f('customGoal'),existing=game.goals[0];
+        if(goalChoice==='KEEP'){if(!existing)throw new Invalid('goal_required');}
+        else if(goalChoice){
+         const type=(['EXPERIENCE','MAIN_STORY','STORY_AND_EXTRAS','FULL_COMPLETION','ALL_ACHIEVEMENTS','CUSTOM'] as const).find(t=>t===goalChoice);
+         if(!type||(type==='CUSTOM'&&(!custom||custom.length>150)))throw new Invalid('goal_required');
+         const customLabel=type==='CUSTOM'?custom:null;
+         if(existing?.type!==type||existing.customLabel!==customLabel){if(existing)await tx.gameGoal.update({where:{id:existing.id},data:{status:'SUPERSEDED',supersededAt:now}});const next=await tx.gameGoal.create({data:{userGameId:id,type,customLabel}});currentGoalId=next.id;await tx.gameAttempt.updateMany({where:{userGameId:id,state:{in:['ACTIVE','PAUSED']}},data:{goalId:currentGoalId}});}
+        }else throw new Invalid('goal_required');
         const remaining=without(id);let position=0;
         if(slots.length>=limit){
           const displaced=slots.find(s=>s.userGameId===f('replace'));
